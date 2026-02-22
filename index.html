@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Classroom Scoreboard Pro</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<style>
+body {
+  font-family: 'Fredoka', sans-serif;
+  background: linear-gradient(135deg,#667eea,#764ba2);
+  margin:0;
+  padding:20px;
+  color:white;
+  text-align:center;
+}
+
+h1 { font-size:2.5rem; }
+
+.container { max-width:1000px; margin:auto; }
+
+.team {
+  padding:15px;
+  border-radius:15px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:10px;
+  transition: all 0.5s ease;
+}
+
+.rank1 {
+  border:4px solid gold;
+  box-shadow:0 0 25px gold;
+}
+
+button {
+  padding:6px 10px;
+  border:none;
+  border-radius:10px;
+  margin:3px;
+  cursor:pointer;
+  font-weight:bold;
+  transition:0.2s;
+}
+
+button:hover { transform:scale(1.08); }
+
+input { padding:6px; border-radius:8px; border:none; margin:3px; }
+
+.timer-box {
+  margin:15px 0;
+  font-size:1.5rem;
+  font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏆 Classroom Scoreboard PRO 🎮</h1>
+
+<div class="container">
+
+<div>
+  <input id="teamName" placeholder="ชื่อทีม">
+  <input type="color" id="teamColor" value="#ffcc00">
+  <input id="teamEmoji" placeholder="Emoji" maxlength="2">
+  <button onclick="addTeam()">➕ เพิ่มทีม</button>
+</div>
+
+<div class="timer-box">
+  ⏱ เวลา: <span id="timer">00:00</span>
+  <br>
+  <input type="number" id="minutesInput" placeholder="นาที" min="1">
+  <button onclick="startTimer()">▶ Start</button>
+  <button onclick="pauseTimer()">⏸ Pause</button>
+  <button onclick="resetTimer()">🔄 Reset</button>
+</div>
+
+<div>
+  🎵 Background Music 
+  <button onclick="toggleMusic()">On/Off</button>
+</div>
+
+<div id="teamList"></div>
+
+<div style="margin-top:20px;">
+  <button onclick="resetScores()">Reset คะแนน</button>
+  <button onclick="saveData()">Save</button>
+  <button onclick="loadData()">Load</button>
+</div>
+
+</div>
+
+<audio id="bgMusic" loop>
+  <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_115b9d0b0f.mp3?filename=arcade-music-loop-110624.mp3">
+</audio>
+
+<script>
+let teams=[];
+let previousLeader=null;
+let timerInterval=null;
+let remainingTime=0;
+
+function addTeam(){
+  const name=teamName.value;
+  if(!name) return;
+  teams.push({
+    name,
+    color:teamColor.value,
+    emoji:teamEmoji.value||"⭐",
+    score:0
+  });
+  teamName.value="";
+  render();
+}
+
+function updateScore(index,value){
+  teams[index].score+=value;
+  render();
+}
+
+function render(){
+  teams.sort((a,b)=>b.score-a.score);
+  const list=document.getElementById("teamList");
+  list.innerHTML="";
+
+  teams.forEach((team,index)=>{
+    const div=document.createElement("div");
+    div.className="team";
+    if(index===0) div.classList.add("rank1");
+    div.style.backgroundColor=team.color;
+
+    div.innerHTML=`
+      <div>
+        <strong>#${index+1} ${team.emoji} ${team.name}</strong>
+        <div>คะแนน: ${team.score}</div>
+      </div>
+      <div>
+        <button onclick="updateScore(${teams.indexOf(team)},1)">+1</button>
+        <button onclick="updateScore(${teams.indexOf(team)},5)">+5</button>
+        <button onclick="updateScore(${teams.indexOf(team)},10)">+10</button>
+        <button onclick="updateScore(${teams.indexOf(team)},-1)">-1</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+
+  checkLeader();
+}
+
+function checkLeader(){
+  if(!teams.length) return;
+  const currentLeader=teams[0].name;
+  if(previousLeader && previousLeader!==currentLeader){
+    confetti({particleCount:150,spread:90,origin:{y:0.6}});
+  }
+  previousLeader=currentLeader;
+}
+
+function resetScores(){
+  teams.forEach(t=>t.score=0);
+  render();
+}
+
+function saveData(){
+  localStorage.setItem("scoreboardPro",JSON.stringify(teams));
+  alert("บันทึกแล้ว!");
+}
+
+function loadData(){
+  const data=localStorage.getItem("scoreboardPro");
+  if(!data) return alert("ไม่มีข้อมูล");
+  teams=JSON.parse(data);
+  render();
+}
+
+function startTimer(){
+  const minutes=parseInt(document.getElementById("minutesInput").value);
+  if(!minutes) return;
+  remainingTime=minutes*60;
+  timerInterval=setInterval(()=>{
+    if(remainingTime<=0){
+      clearInterval(timerInterval);
+      alert("หมดเวลา!");
+      return;
+    }
+    remainingTime--;
+    updateTimerDisplay();
+  },1000);
+  updateTimerDisplay();
+}
+
+function pauseTimer(){
+  clearInterval(timerInterval);
+}
+
+function resetTimer(){
+  clearInterval(timerInterval);
+  remainingTime=0;
+  updateTimerDisplay();
+}
+
+function updateTimerDisplay(){
+  const min=Math.floor(remainingTime/60);
+  const sec=remainingTime%60;
+  document.getElementById("timer").textContent=
+    `${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+function toggleMusic(){
+  const music=document.getElementById("bgMusic");
+  if(music.paused) music.play();
+  else music.pause();
+}
+</script>
+
+</body>
+</html>
